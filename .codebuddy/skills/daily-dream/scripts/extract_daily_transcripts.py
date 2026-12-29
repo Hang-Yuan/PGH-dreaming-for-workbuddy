@@ -87,15 +87,36 @@ def load_authority(
 def session_index(database: Path) -> dict[str, SessionMeta]:
     if not database.is_file():
         raise RuntimeError("WorkBuddy session index is unavailable; refusing unclassified L0 extraction")
-    connection = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from workbuddy_index import open_index
+    connection = open_index(database)
     try:
-        rows = connection.execute(
-            "SELECT id, cwd, is_background_automation FROM sessions WHERE deleted_at IS NULL AND is_background_automation IS NOT NULL"
-        ).fetchall()
+        columns = {r[1] for r in connection.execute("PRAGMA table_info(sessions)")}
+        compatible = {"source_mode", "transport", "released_from_automation_id"} <= columns
+        linked = set()
+        if compatible:
+            # Desktop 5.13 stores NULL on ordinary local sessions. A matching
+            # automation run takes precedence even if the session flag is lost.
+            for meta, runs in connection.execute("SELECT metadata_json,runs_json FROM automation_runs"):
+                for record in [json.loads(meta or "{}"), *(json.loads(runs or "[]") or [])]:
+                    if isinstance(record, dict):
+                        linked.update(record[k] for k in ("conversationId", "sessionId") if record.get(k))
+            rows = connection.execute(
+                "SELECT id,cwd,CASE WHEN is_background_automation=1 OR "
+                "released_from_automation_id IS NOT NULL THEN 1 ELSE 0 END "
+                "FROM sessions WHERE deleted_at IS NULL AND "
+                "(is_background_automation IN (0,1) OR (is_background_automation IS NULL AND "
+                "transport='local' AND source_mode IN ('craft','working','work')))"
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT id,cwd,is_background_automation FROM sessions "
+                "WHERE deleted_at IS NULL AND is_background_automation IN (0,1)"
+            ).fetchall()
     finally:
         connection.close()
     return {
-        str(session_id): SessionMeta(str(session_id), str(cwd), bool(background))
+        str(session_id): SessionMeta(str(session_id), str(cwd), bool(background) or session_id in linked)
         for session_id, cwd, background in rows
     }
 

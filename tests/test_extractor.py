@@ -137,6 +137,27 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(self.run_extractor().returncode, 0)
         self.assertEqual((self.output/"messages.jsonl").read_text(), "")
 
+    def test_desktop_null_flag_respects_local_source_and_run_links(self):
+        with sqlite3.connect(self.database) as db:
+            db.execute("ALTER TABLE sessions ADD COLUMN transport TEXT DEFAULT 'local'")
+            db.execute("ALTER TABLE sessions ADD COLUMN source_mode TEXT DEFAULT 'craft'")
+            db.execute("ALTER TABLE sessions ADD COLUMN released_from_automation_id TEXT")
+            db.execute("UPDATE sessions SET is_background_automation=NULL")
+            db.execute("CREATE TABLE automation_runs(metadata_json,runs_json)")
+            db.execute("INSERT INTO automation_runs VALUES (?,?)",
+                       (json.dumps({"conversationId":"automation-session"}), "[]"))
+        result = self.run_extractor()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((self.output/"manifest.json").read_text())
+        self.assertEqual(manifest["included_session_count"], 1)
+        self.assertEqual(manifest["message_count"], 2)
+        self.assertIn({"session_id":"automation-session","reason":"background_automation"},
+                      manifest["excluded_sessions"])
+        with sqlite3.connect(self.database) as db:
+            db.execute("UPDATE sessions SET transport='cloud' WHERE id='human-session'")
+        self.assertEqual(self.run_extractor().returncode, 0)
+        self.assertEqual((self.output/"messages.jsonl").read_text(), "")
+
     def test_missing_session_index_fails_closed(self):
         result = self.run_extractor(Path(self.temporary.name) / "missing.db")
         self.assertEqual(result.returncode, 2)

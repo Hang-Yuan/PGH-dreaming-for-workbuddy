@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from workbuddy_index import open_index
 from initialize import ROOT, RUNTIME_WORKSPACE, one_line
 
 NAME = "PRL · daily-dream"
@@ -90,7 +91,7 @@ def inspect_schedule(state, day, task_id=None):
     if not path.is_file():
         raise ValueError("未找到本机 WorkBuddy 任务索引，请在客户端核对，保留待验证状态")
     expected = proposal(state)
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    db = open_index(path)
     db.row_factory = sqlite3.Row
     try:
         matches = []

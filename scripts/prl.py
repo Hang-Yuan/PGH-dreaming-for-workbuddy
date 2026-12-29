@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone, time
