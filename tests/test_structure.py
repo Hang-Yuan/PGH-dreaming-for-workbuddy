@@ -106,13 +106,13 @@ class WorkBuddyStructureTest(unittest.TestCase):
             for path in (ROOT / ".codebuddy" / "skills").glob("*/SKILL.md")
         }
         self.assertTrue(expected.issubset(actual))
-        self.assertEqual(actual - expected, {"initialize-pgh"})
+        self.assertEqual(actual - expected, {"initialize-pgh", "prl-board"})
 
     def test_local_markdown_links_resolve(self):
         failures = []
         pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
         for path in ROOT.rglob("*.md"):
-            if ".git" in path.parts:
+            if {".git", ".pgh", ".workbuddy", "runtime"}.intersection(path.relative_to(ROOT).parts):
                 continue
             for target in pattern.findall(path.read_text(encoding="utf-8")):
                 if target.startswith(("http://", "https://", "mailto:", "#")):

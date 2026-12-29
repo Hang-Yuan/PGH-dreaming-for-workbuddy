@@ -1,16 +1,18 @@
 ---
-title: PGH 架构说明书
+title: PRL 架构说明书
 type: architecture-index
 version: 2.0
 status: active
 description: 架构说明书入口——系统结构、信息流、运行时与机械验收的描述层索引。
 ---
 
-# PGH · 架构说明书
+# PRL · 架构说明书
 
 这份说明书面向首次部署和系统维护。公开模板的目录坐标与本机现役工作空间保持一致，中文负责解释语义，机器文件名不另造一套翻译。
 
 ## 阅读顺序
+
+任务板、审定、日周月复盘和规则回验见仓库根目录 docs/onboarding.md。活动计划由 scripts/prl.py 管理，工作板在运行区 00 Focus Zone/PRL 下。
 
 | 文件 | 内容 |
 |---|---|

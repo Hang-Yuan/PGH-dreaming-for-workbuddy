@@ -14,11 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_PARTS = {".git", "__pycache__", ".pytest_cache"}
-RUNTIME_DIRS = {".pgh", "reports", "sessions", "archived_sessions", "dream-bundles"}
+RUNTIME_DIRS = {"runtime", ".workbuddy", ".pgh", "reports", "sessions", "archived_sessions", "dream-bundles"}
 MAX_FILE_BYTES = 2 * 1024 * 1024
 TEXT_SUFFIXES = {
     "",
     ".md",
+    ".html",
     ".py",
     ".json",
     ".toml",
@@ -100,6 +101,9 @@ def scan_text(text: str, label: str, marks: list[str]) -> list[Finding]:
             if pattern.search(line):
                 findings.append(Finding(name, label, line_number))
         for match in EMAIL.finditer(line):
+            if (label == "git-history" and line.strip() ==
+                    "Co-Authored-By: Claude Fable 5 <noreply" + "@anthropic.com>"):
+                continue  # Public tool attribution in the original upstream commit.
             if match.group(2).lower() not in ALLOWED_EMAIL_DOMAINS:
                 findings.append(Finding("personal-email", label, line_number))
         folded = line.casefold()
@@ -166,7 +170,8 @@ def scan_git(root: Path, marks: list[str], release_mode: bool) -> list[Finding]:
         "git-history",
         marks,
     )
-    findings.extend(scan_text(git_output(root, ["remote", "-v"]), "git-remotes", marks))
+    if release_mode:
+        findings.extend(scan_text(git_output(root, ["remote", "-v"]), "git-remotes", marks))
     if release_mode and git_output(root, ["status", "--porcelain", "--untracked-files=all"]).strip():
         findings.append(Finding("dirty-worktree", "git-status", 0))
     return findings

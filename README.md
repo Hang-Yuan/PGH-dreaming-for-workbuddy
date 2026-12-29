@@ -1,107 +1,45 @@
-# PGH Dreaming for WorkBuddy
+---
+title: PRL for WorkBuddy
+version: 1.4.0-workbuddy.1
+updated: 2026-12-29
+---
 
-一个面向 WorkBuddy 的本地优先长期协作与记忆骨架。仓库只包含空白模板、项目规则、技能、hooks、初始化器和发布审计；不包含发布者身份、私人档案、真实会话、凭证、本机绝对路径或内部服务地址。
+# PRL for WorkBuddy · 预测递归环
 
-当前版本：`v6.2.2-workbuddy.1`。
+把一次对话里的取舍、目标和行动，接到第二天的工作里。首次使用就会拿到一张本地任务板。之后可以用日常对话更新进展，让 WorkBuddy 在每天约定的时间核对结果，生成下一天的计划。
 
-## 下载后开始初始化
+## 下载后第一步
 
-1. 下载 ZIP 并解压，或克隆本仓库。
-2. 在 WorkBuddy 中把**仓库根目录**作为项目打开。
-3. 发送：`开始初始化 PGH`。
-4. WorkBuddy 会读取根目录的 `CODEBUDDY.md`，调用 `initialize-pgh`，先完成约 5 分钟的基础访谈，再继续可暂停的故事访谈。
-5. WorkBuddy 首次发现项目 hooks 时会要求审核。先在 `/hooks` 面板查看脚本，再允许项目 hooks；拒绝也不会阻止基础初始化，只会停用会话身份补注。
+1. 点 GitHub 右上方 **Code → Download ZIP**，完整解压到长期保留的位置。也可以克隆仓库。使用可运行 Python 3.9+ 的 WorkBuddy 桌面端，建议 Python 3.12。Windows 缺时区库时运行 `python -m pip install tzdata`。如本机命令是 python 或 py -3，手动命令相应替换。
+2. 在 WorkBuddy 以**本地项目**打开能直接看到 CODEBUDDY.md 的文件夹。检查隐藏目录 .codebuddy 也存在。查看项目规则与脚本后再信任目录，按需审核 hooks。受限模式可能不加载项目技能。无需单独复制技能或配置服务器。
+3. 在该项目的对话里发送这一句。
 
-基础访谈会逐项确认通常睡眠时间、起床时间、IANA 时区，以及夜间电脑与 WorkBuddy 本地执行环境是否可用。系统据此提议睡眠区间内的逻辑日界线，把唯一每日任务设为界线后 30 分钟；用户确认前不创建排程。
+> 请先读项目根目录的 CODEBUDDY.md，开始初始化 PRL。带我完成认知访谈，做出第一张任务板，再陪我设置每天的定时任务。
 
-无需把 `.codebuddy/` 复制到用户目录，也无需把 `workspace/` 移到其他位置。ZIP 下载与 Git 克隆使用同一条初始化路径。
+旧口令“开始初始化 PGH”仍可用。可以随时说“先到这里”，回来时说“继续初始化”。如果项目技能没有自动加载，直接让助手读取 `.codebuddy/skills/initialize-pgh/SKILL.md` 并照做。
 
-也可以在终端启动基础访谈：
+## 第一天会得到什么
 
-```bash
-python3 scripts/initialize.py --interactive
-```
+- **协作方式**。聊一次真实取舍，再给一个反例。助手复述它理解的判断依据、适用场景和准备采取的行动。逐条确认后才保存。可以先跳过，随时说“补做认知访谈”。
+- **今天的任务板**。把长期方向落到月目标、周产出和当天动作。可打开 `runtime/workspace/00 Focus Zone/PRL/today.html`，或直接在对话中看 today.md。板上有今日、我的、协作和本周四个视图。填写结果后点击“生成反馈”，复制回原项目确认，再打开更新后的板。
+- **每天的定时任务**。助手会根据作息生成设置。确认后在 WorkBuddy 的 **定时任务 → 新建 → 本地** 选当前项目和每天运行时间，已有任务优先原位更新。[设置步骤与首跑检查](docs/schedule_interview.md) 写明了每项该填什么。电脑无法常开时可先手动使用。
 
-## 初始化状态
+第二天可说“看今天的板，先说最重要的一件事”。完成和搁置的任务退出今日清单，缺证据的旧任务进入待核。遇到反复偏差，可以提议一条新做法，约定检验日期，再看实际结果。
 
-初始化器保持公开 `workspace/` 不变，把它复制到已忽略的 `runtime/workspace/` 后再写入个性化内容；状态写入 `.pgh/state.json`：
+## 工作方式
 
-| 状态 | 含义 |
-|---|---|
-| `UNINITIALIZED` | 尚未完成基础访谈 |
-| `BASIC_INITIALIZED` | 基础档案和时间边界已写入；故事访谈或排程仍可能待完成 |
-| `INITIALIZED` | 故事访谈已确认，且 WorkBuddy 原生每日自动化任务已回读验证 |
+采用 PRL v1.4.0 的单机 WorkBuddy 适配。工作区保存项目事实和进展。记忆系统从本项目的人类会话中整理经历，用户本人决定身份层变化。工作环按日对账，周日复盘，按周一归属判断月界。一个本地任务串联这些步骤，输出任务板与五段晨报。双端协同、外部消息推送和云部署不在本适配范围。原仓库地址及已有本地目录沿用，老用户请先备份原项目，保留 .pgh 与 runtime，在原目录更新后说“继续初始化 PRL”。旧档案不会自动重建。
 
-初始化器不会替用户编造内容，不会扫描任意旧目录，不会删除旧资料，也不会把初始化答案上传或写入 Git 配置。
+- [首次访谈与输入字段](docs/onboarding.md) · [定时任务向导](docs/schedule_interview.md) · [适配和恢复](docs/核心分流.md)
+- [项目入口](CODEBUDDY.md) · [版本记录](CHANGELOG.md) · [MIT 许可](LICENSE)
 
-## WorkBuddy 宿主边界
+## 隐私与核验
 
-- 项目指令：`CODEBUDDY.md` 与 `.codebuddy/rules/`
-- 项目技能：`.codebuddy/skills/*/SKILL.md`
-- 项目子代理：`.codebuddy/agents/*.md`
-- 项目 hooks：`.codebuddy/settings.json` + `.codebuddy/hooks/runtime_context.py`
-- 公开空白模板：`workspace/`
-- 本地现役工作空间：`runtime/workspace/`（不入库）
-- 本地运行状态：`.pgh/`（不入库）
-- WorkBuddy L0：由 `.codebuddy/skills/daily-dream/scripts/extract_daily_transcripts.py` 从本地项目会话中按逻辑日提取
-
-长期每日做梦使用 **WorkBuddy 桌面端的原生自动化任务**。CodeBuddy CLI 的 `/loop` 属于会话级临时任务，退出后消失且会自动过期，不能作为持久每日排程。
-
-## 唯一每日任务合同
-
-- 名称：`daily-dream`
-- 数量：恰好一条
-- 时刻：用户确认的逻辑日界线后 30 分钟
-- 项目：当前仓库根目录
-- 提示：`使用 $daily-dream 处理最近一个已经闭合的逻辑日；严格执行事务闸，并报告提交收据。`
-- 周级与季度级流程：由日链按目标日期条件调用，不另建任务
-
-任务“已保存”只证明配置存在。首跑通过还需同时看到计划触发历史、目标逻辑日的 `COMMITTED` 收据和同日 `last_dream.md` 探针。
-
-## 隐私与发布闸
-
-普通本地检查：
+私有输入、会话提取包和产物在 .pgh、runtime 下，勿上传或将整个使用过的目录发给他人。会话仍由你所选的 WorkBuddy 服务处理。此项目不会替你改动全局记忆和账号设置。只有受信项目才允许加载项目配置。
 
 ```bash
+python3 scripts/prl.py status
 python3 scripts/check.py
 ```
 
-发布检查必须提供仓库外的私有标记表；缺失或空表会直接失败：
-
-```bash
-PGH_RELEASE_MODE=1 \
-PGH_RELEASE_MARKS_FILE=/absolute/path/to/private-marks.txt \
-python3 scripts/check.py --release
-```
-
-标记表每行一个禁止出现在公开仓或 Git 历史中的字符串，`#` 开头的行是注释。发布闸还会检查常见凭证、个人邮箱、真实主目录、内部 URI、符号链接、超大文件、运行态目录、Git 历史与工作树清洁度。
-
-“内容完全脱敏”不等于托管账号匿名：把仓库 push 到个人 Git 托管账号后，账号名、组织名和平台侧活动仍可能公开。需要隐藏发布者身份时，应使用单独的公开组织或匿名发布账号。
-
-## 目录
-
-```text
-.
-├── CODEBUDDY.md
-├── .codebuddy/
-│   ├── agents/
-│   ├── hooks/
-│   ├── rules/
-│   ├── settings.json
-│   └── skills/
-├── docs/
-├── scripts/
-├── tests/
-└── workspace/
-```
-
-架构入口：
-
-- [架构说明书](./workspace/02%20Meta%20Zone/Architecture/README.md)
-- [初始化排程访谈](./docs/schedule_interview.md)
-- [PGH 设计主文档](./docs/Predictive%20Generative%20Harness%20System%20v6.0.md)
-- [核心层与 WorkBuddy 适配层分流](./docs/核心分流.md)
-
-## 许可
-
-MIT，见 [LICENSE](./LICENSE)。
+终端用户可用 `python3 scripts/initialize.py --interactive` 建立基础资料，再回 WorkBuddy 说“继续初始化”。维护者从不含运行资料和账号远端配置的干净 Git 副本发布，指定仓库外 PGH_RELEASE_MARKS_FILE 并运行 `python3 scripts/check.py --release`。

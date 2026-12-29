@@ -39,7 +39,7 @@ class InitializeTest(unittest.TestCase):
         shutil.copytree(
             ROOT,
             self.copy,
-            ignore=shutil.ignore_patterns(".git", ".pgh", "__pycache__"),
+            ignore=shutil.ignore_patterns(".git", ".pgh", "runtime", ".workbuddy", "__pycache__"),
         )
         self.input = Path(self.temporary.name) / "answers.json"
         self.input.write_text(json.dumps(answers()), encoding="utf-8")
@@ -106,10 +106,10 @@ class InitializeTest(unittest.TestCase):
         missing = self.run_init("--complete")
         self.assertNotEqual(missing.returncode, 0)
         complete = self.run_init("--complete", "--automation-id", "example-automation")
-        self.assertEqual(complete.returncode, 0, complete.stderr)
+        self.assertNotEqual(complete.returncode, 0)
         state = json.loads((self.copy / ".pgh" / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual(state["status"], "INITIALIZED")
-        self.assertEqual(state["schedule_status"], "ACTIVE_VERIFIED")
+        self.assertEqual(state["status"], "BASIC_INITIALIZED")
+        self.assertEqual(state["schedule_status"], "PENDING")
 
     def test_invalid_timezone_fails_without_state(self):
         invalid = answers()

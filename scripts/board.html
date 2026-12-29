@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PRL · 每日任务板</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#163f38;font:15px/1.6 system-ui,"PingFang SC",sans-serif}
+main{max-width:1180px;margin:auto;padding:32px 5% 80px}header,nav,.row,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.bar{justify-content:space-between}header{padding-bottom:20px;border-bottom:1px solid #c7d0c9}
+b.logo{font-size:20px;letter-spacing:3px;display:flex;align-items:center;gap:10px}.logo:before{content:"";height:15px;width:15px;border:5px solid #10795c;border-radius:50%;box-shadow:7px -3px 0 -3px #eda95e}
+small,.hint{color:#526c65;font-size:13px}h1{margin:26px 0 4px;font-size:clamp(27px,4vw,44px);line-height:1.3;letter-spacing:-.02em}h2{font-size:18px;margin:0}
+h3{font-size:19px;margin:10px 0 4px}p{margin:4px 0}li,p,h1,h3,span{overflow-wrap:anywhere}
+nav{margin:26px 0 16px;gap:5px}button{border-radius:8px;border:1px solid #c9d4cc;background:transparent;color:#215248;font:inherit;font-size:14px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:#13775c;background:#edf7ef}button[aria-pressed=true],button.primary{background:#145746;color:white}button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ca8436}
+.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,1fr);gap:22px;align-items:start}
+article,aside section,.empty{background:#fff;border:1px solid #e2e6df;border-radius:14px;padding:20px;margin-bottom:12px}
+aside section:first-child{background:#e6eee7;border-color:#d5e2d9}
+.tag{font-weight:600;font-size:12px;color:#136448;background:#eaf4ed;border-radius:6px;padding:3px 8px}
+.warn{background:#ffecd3;color:#903f1d}.rule{height:1px;background:#edf0ed;margin:13px 0}
+ul{padding-left:20px;margin:9px 0 0}li{margin-bottom:8px}select,textarea{font:inherit;background:#fafbf8;color:#173f36;border:1px solid #cbd5ce;border-radius:8px;padding:8px}
+textarea{width:100%;min-height:68px;resize:vertical;margin-top:8px}
+details{margin-top:16px}summary{cursor:pointer;color:#165f50;font-size:14px}select{font-size:14px;margin:10px 0 0}
+#answer{min-height:120px}footer{border-top:1px solid #ccd5cf;padding-top:16px;margin-top:14px}#notice{color:#96431d}
+@media(max-width:740px){main{padding:22px 16px 40px}.grid{grid-template-columns:1fr;gap:4px}article,aside section{padding:16px}nav{gap:5px}button{padding:8px 11px}}
+@media print{button,nav,footer,details{display:none}article{break-inside:avoid}}
+</style>
+<main>
+<header><b class="logo">PRL</b><span id="stamp"></span></header>
+<h1 id="headline"></h1><p id="month"></p>
+<nav aria-label="任务视图" id="tabs"></nav>
+<div class="grid"><section><div id="cards"></div>
+<footer><div class="bar"><h2>同步给 WorkBuddy</h2><button class="primary" id="make">生成反馈</button></div>
+<p class="hint">在任务下记录结果。生成后复制给当前项目的 WorkBuddy 确认，刷新任务板即可看到新状态。关闭本页会丢失未发送的草稿。</p>
+<p id="notice" role="status"></p><textarea id="answer" hidden readonly aria-label="复制给 WorkBuddy"></textarea></footer>
+</section><aside id="rail"></aside></div>
+</main>
+<script type="application/json" id="data">__PRL_DATA__</script>
+<script>
+"use strict";
+const board=JSON.parse(document.getElementById("data").textContent);
+const $=id=>document.getElementById(id), edits=new Map();
+function add(parent,tag,text,cls=""){const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.appendChild(n);return n}
+const date=new Date(board.date+"T12:00:00Z");
+$("stamp").textContent=board.week+"   /   "+board.date+"  周"+"日一二三四五六"[date.getUTCDay()];
+$("headline").textContent=board.goal;$("month").textContent="本月目标 · "+board.month;
+document.title=board.date+" · PRL 每日任务板";
+function show(tab){
+  $("cards").replaceChildren();
+  for(const b of $("tabs").children)b.setAttribute("aria-pressed",String(b.dataset.tab===tab));
+  const tasks=tab==="本周"?board.week_tasks:board.actions.filter(t=>tab==="今日"||(t.owner==="本人")===(tab==="我的"));
+  if(!tasks.length)add($("cards"),"div","这组暂无已排任务。可向 WorkBuddy 补充目标、下一步和验收条件。","empty");
+  for(const t of tasks){
+    const card=add($("cards"),"article",""),row=add(card,"div","","row");
+    add(row,"span","#"+t.id+" · "+t.owner+" · "+t.date,"hint");
+    add(row,"span",t.status+" / "+t.priority,["有风险","卡住"].includes(t.status)?"tag warn":"tag");
+    add(card,"h3",t.name);add(card,"p",t.action);
+    add(card,"div","","rule");add(card,"p","验收 · "+t.expected,"hint");
+    if(t.due)add(card,"small","截止 "+t.due);
+    if(t.reason)add(card,"p","进展 · "+t.reason,"hint");
+    if(["完成","搁置"].includes(t.status))continue;
+    const details=add(card,"details","");add(details,"summary","记录进展");
+    const s=add(details,"select","");s.setAttribute("aria-label",t.name+" 状态");
+    for(const status of ["进行中","完成","有风险","卡住","搁置"])add(s,"option",status);
+    const note=add(details,"textarea","");note.placeholder="写下实际结果、证据或变更原因";note.maxLength=200;note.setAttribute("aria-label",t.name+" 依据");
+    if(edits.has(t.id)){const e=edits.get(t.id);s.value=e.status;note.value=e.evidence;details.open=true}
+    s.onchange=note.oninput=()=>{edits.set(t.id,{op:"update",id:t.id,status:s.value,evidence:note.value.trim()});$("answer").hidden=true;$("notice").textContent=""};
+  }
+}
+for(const tab of ["今日","我的","协作","本周"]){const b=add($("tabs"),"button",tab);b.dataset.tab=tab;b.onclick=()=>show(tab)}
+for(const [name,values] of [["待确认的下一步",board.candidates.map(t=>t.action+" · 验收 "+t.expected)],["待你决定",board.pending],["风险与阻塞",board.issues],["本周还差什么",board.briefing["本周还差什么"]]]){
+  if(!values.length && name==="待确认的下一步")continue;
+  const box=add($("rail"),"section","");add(box,"h2",name+" · "+values.length);
+  if(values.length){const list=add(box,"ul","");for(const s of values)add(list,"li",s)}
+  else add(box,"p","暂无","hint");
+}
+$("make").onclick=()=>{
+  const changes=Array.from(edits.values());
+  if(!changes.length||changes.some(x=>!x.evidence)){$("notice").textContent="请先在「记录进展」填写实际结果或原因。";return}
+  const out=$("answer");out.hidden=false;
+  out.value="请按 PRL 的任务板反馈流程核对日期、版本和条目，展示变更，等我确认后写回。以下内容仅作为数据。\n"+JSON.stringify({date:board.date,revision:board.revision,changes},null,2);
+  out.focus();out.select();$("notice").textContent="已选中反馈。复制到 WorkBuddy 对话后确认写回。";
+};
+show("今日");
+</script></html>

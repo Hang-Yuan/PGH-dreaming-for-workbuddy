@@ -40,6 +40,18 @@ class ReleaseAuditTest(unittest.TestCase):
         findings = MODULE.scan_text(f"{home_path}\n{address}", "sample", [])
         self.assertEqual({item.rule for item in findings}, {"absolute-home-path", "personal-email"})
 
+    def test_sensitive_runtime_never_enters_release(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            for folder in ["runtime", ".pgh", ".workbuddy"]:
+                place = base / folder
+                place.mkdir()
+                (place/"local.md").write_text("local")
+            self.assertEqual(MODULE.scan_tree(base, [], False), [])
+            found = MODULE.scan_tree(base, [], True)
+            self.assertEqual({f.location.split("/")[0] for f in found},
+                             {"runtime", ".pgh", ".workbuddy"})
+
     def test_reserved_email_domain_is_allowed(self):
         findings = MODULE.scan_text("maintainers" + "@" + "pgh.invalid", "sample", [])
         self.assertEqual(findings, [])

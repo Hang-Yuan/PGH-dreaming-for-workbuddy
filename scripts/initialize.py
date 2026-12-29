@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic, local-only bootstrap for the PGH WorkBuddy template."""
+"""Deterministic, local-only bootstrap for the PRL WorkBuddy template."""
 
 from __future__ import annotations
 
@@ -165,11 +165,18 @@ def replace_time_authorities(boundary: int, timezone_name: str) -> None:
     atomic_text(memory, body)
 
 
+def logical_day(state, instant=None):
+    zone = ZoneInfo(state["timezone"])
+    local = instant.astimezone(zone) if instant else datetime.now(zone)
+    return local.date() - timedelta(days=int(local.hour < state["boundary_hour"]))
+
+
 def write_profile(a: dict) -> list[Path]:
-    today = date.today().isoformat()
-    iso = date.today().isocalendar()
+    day = logical_day(a)
+    today = day.isoformat()
+    iso = day.isocalendar()
     week = f"{iso.year}-W{iso.week:02d}"
-    monday = date.today() - timedelta(days=date.today().weekday())
+    monday = day - timedelta(days=day.weekday())
     sunday = monday + timedelta(days=6)
     schedule_time = f"{a['boundary_hour']:02d}:30"
 
@@ -200,7 +207,7 @@ updated: {today}
 
 ## 系统说明
 
-基础访谈已完成；故事访谈生成的 USER 子文件清单将在用户预览并确认后追加。
+认知模式只在逐条确认后加入。按触发情境应用，遇到反例以用户当次要求为准。
 
 ## 加载链
 
@@ -217,7 +224,7 @@ updated: {today}
         f"""---
 title: 代理人格核心
 type: persona
-role: {a['assistant_role']}
+role: {json.dumps(a["assistant_role"], ensure_ascii=False)}
 created: {today}
 updated: {today}
 ---
@@ -271,11 +278,11 @@ updated: {today}
 - 逻辑日界线：`{a['boundary_hour']:02d}:00`
 - 每日任务建议时刻：`{schedule_time}`
 - 夜间执行环境：{a['night_runtime_availability']}
-- 排程状态：待 WorkBuddy 桌面端原生自动化任务回读验证
+- 排程状态以 `python3 scripts/prl.py status` 当次回读为准
 
 ## 项目现状
 
-故事访谈与项目导入尚未完成。
+参见 `00 Focus Zone/_current.md` 与 `00 Focus Zone/PRL/today.md`。
 """,
     )
 
@@ -299,14 +306,13 @@ created: {today}
 
 ## 任务清单
 
-- [ ] 完成 PGH 故事访谈与项目导入。
-- [ ] 创建并回读唯一一条 WorkBuddy 原生每日自动化任务。
+每日动作见 `PRL/today.md`，长期目标见 `PRL/goals.md`。
 
 ## 进展记录
 
 ### {today}
 
-- 完成基础初始化；故事访谈与排程仍待闭合。
+- 完成基础初始化。
 
 ## 风险 / 约束
 
@@ -314,7 +320,7 @@ created: {today}
 
 ## 接续断点
 
-- 从 `CODEBUDDY.md §0 · 初始化引导` 的故事访谈继续。
+- 新会话先读 `python3 scripts/prl.py status`。
 """,
     )
     return [user, soul, status, current]
@@ -326,19 +332,19 @@ def sha256(path: Path) -> str:
 
 def initialize(answers: dict) -> dict:
     existing = read_state()
-    if existing and existing.get("status") in ALLOWED_EXISTING:
+    if existing is not None or RUNTIME_WORKSPACE.exists():
         raise RuntimeError("PGH is already initialized; refusing to overwrite local identity files")
     a = validate_answers(answers)
-    if not RUNTIME_WORKSPACE.exists():
-        import shutil
-        shutil.copytree(ROOT / "workspace", RUNTIME_WORKSPACE)
+    import shutil
+    shutil.copytree(ROOT / "workspace", RUNTIME_WORKSPACE)
     replace_time_authorities(a["boundary_hour"], a["timezone"])
     written = write_profile(a)
     schedule_time = f"{a['boundary_hour']:02d}:30"
     state = {
-        "schema": "pgh.workbuddy.state.v1",
+        "schema": "prl.workbuddy.state.v2",
         "status": "BASIC_INITIALIZED",
         "story_interview_status": "PENDING",
+        "l0_scope": "project",
         "schedule_status": "PENDING",
         "timezone": a["timezone"],
         "boundary_hour": a["boundary_hour"],
@@ -364,31 +370,21 @@ def initialize(answers: dict) -> dict:
 
 
 def complete(automation_id: str) -> dict:
-    state = read_state()
-    if not state or state.get("status") not in ALLOWED_EXISTING:
-        raise RuntimeError("basic initialization must finish first")
-    token = one_line(automation_id, "automation_id", 240)
-    state.update(
-        {
-            "status": "INITIALIZED",
-            "story_interview_status": "COMPLETED",
-            "schedule_status": "ACTIVE_VERIFIED",
-            "automation_id": token,
-            "updated_at": now_iso(),
-        }
-    )
+    from schedule import inspect_schedule
+    from prl import load_loop, board_ready, workspace_state
+    state = workspace_state()
+    profile = load_loop()
+    today = logical_day(state)
+    if (state.get("story_interview_status") not in {"COMPLETED", "DEFERRED"}
+            or not profile or not board_ready(today, current=True)):
+        raise ValueError("请先确认认知模式或明确暂缓，完成目标访谈并生成当天任务板")
+    check = inspect_schedule(state, today, automation_id)
+    state.update(check, status="INITIALIZED", updated_at=now_iso())
     atomic_json(STATE_PATH, state)
-    atomic_json(
-        RECEIPT_DIR / "completed-initialization.json",
-        {
-            "schema": "pgh.workbuddy.completion-receipt.v1",
-            "status": "COMMITTED",
-            "created_at": now_iso(),
-            "automation_id_present": True,
-            "state_sha256": sha256(STATE_PATH),
-            "claim_boundary": "automation must have been read back in WorkBuddy before this command",
-        },
-    )
+    atomic_json(RECEIPT_DIR / "completed-initialization.json", {
+        "schema": "prl.workbuddy.setup.v2", "checked_at": now_iso(),
+        "state_sha256": sha256(STATE_PATH), **check,
+    })
     return state
 
 
@@ -405,6 +401,7 @@ def public_status(state: dict | None) -> dict:
             "timezone",
             "boundary_hour",
             "suggested_daily_time",
+            "run_status",
             "created_at",
             "updated_at",
         )
@@ -438,4 +435,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import sqlite3
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, IndexError, AttributeError, OverflowError, sqlite3.Error) as exc:
+        raise SystemExit(str(exc))

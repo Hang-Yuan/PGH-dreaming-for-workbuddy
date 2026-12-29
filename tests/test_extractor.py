@@ -120,6 +120,23 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(reasons, {"background_automation", "outside_project_scope", "unclassified"})
         self.assertFalse(manifest["policy"]["background_automation_included"])
 
+    def test_internal_turn_and_its_answer_are_not_human_evidence(self):
+        stamp = int(datetime(2026, 1, 2, 13, tzinfo=timezone.utc).timestamp()*1000)
+        self.write_session("human-session", [
+            self.message("human-session",stamp,"user","<workbuddy_internal_context>system"),
+            self.message("human-session",stamp+1,"assistant","internal reply"),
+            self.message("human-session",stamp+2,"user","<user_memory>background</user_memory><user_query>my task</user_query>"),
+            self.message("human-session",stamp+3,"assistant","visible reply")])
+        self.assertEqual(self.run_extractor().returncode, 0)
+        entries = [json.loads(s)["text"] for s in (self.output/"messages.jsonl").read_text().splitlines()]
+        self.assertEqual(entries, ["my task", "visible reply"])
+
+    def test_ambiguous_origin_is_not_a_human_session(self):
+        with sqlite3.connect(self.database) as db:
+            db.execute("UPDATE sessions SET is_background_automation=NULL WHERE id='human-session'")
+        self.assertEqual(self.run_extractor().returncode, 0)
+        self.assertEqual((self.output/"messages.jsonl").read_text(), "")
+
     def test_missing_session_index_fails_closed(self):
         result = self.run_extractor(Path(self.temporary.name) / "missing.db")
         self.assertEqual(result.returncode, 2)

@@ -117,6 +117,12 @@ def context(root: Path, event: str, payload: dict) -> str:
         identity_section(root, f"{workspace}/SOUL/persona/persona_SOUL.md"),
         identity_section(root, f"{workspace}/USER/USER.md"),
     ]
+    sections.extend([
+        f"cognition={state.get('story_interview_status', 'PENDING')}",
+        "PRL: read scripts/prl.py status before claiming the board or schedule is current.",
+        "Use initialize-pgh for unfinished setup and prl-board for daily work.",
+        "Load confirmed collaboration preferences only in their stated situations.",
+    ])
     return "\n".join(sections) + "\n"
 
 

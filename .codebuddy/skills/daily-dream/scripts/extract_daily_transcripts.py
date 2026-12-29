@@ -87,10 +87,10 @@ def load_authority(
 def session_index(database: Path) -> dict[str, SessionMeta]:
     if not database.is_file():
         raise RuntimeError("WorkBuddy session index is unavailable; refusing unclassified L0 extraction")
-    connection = sqlite3.connect(f"file:{database.resolve()}?mode=ro", uri=True)
+    connection = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         rows = connection.execute(
-            "SELECT id, cwd, COALESCE(is_background_automation, 0) FROM sessions WHERE deleted_at IS NULL"
+            "SELECT id, cwd, is_background_automation FROM sessions WHERE deleted_at IS NULL AND is_background_automation IS NOT NULL"
         ).fetchall()
     finally:
         connection.close()
@@ -100,17 +100,13 @@ def session_index(database: Path) -> dict[str, SessionMeta]:
     }
 
 
-def candidate_files(root: Path, window_start: datetime) -> list[Path]:
+def candidate_files(root: Path) -> list[Path]:
     if not root.is_dir():
         raise RuntimeError("WorkBuddy projects directory is unavailable")
-    lower_mtime = window_start.astimezone(timezone.utc).timestamp() - 86400
     result = []
     for path in root.glob("*/*.jsonl"):
-        try:
-            if path.is_file() and not path.is_symlink() and path.stat().st_mtime >= lower_mtime:
-                result.append(path)
-        except OSError:
-            continue
+        if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
+            result.append(path)
     return sorted(result)
 
 
@@ -169,6 +165,7 @@ def scan(
     invalid_rows = 0
     reasoning_rows = 0
     tool_rows = 0
+    human_turn = False
     with path.open("r", encoding="utf-8-sig") as handle:
         for line_number, raw_line in enumerate(handle, 1):
             try:
@@ -190,10 +187,12 @@ def scan(
                 invalid_rows += 1
                 continue
             instant = datetime.fromtimestamp(stamp / 1000, timezone.utc).astimezone(zone)
-            if not start <= instant < end:
-                continue
+            if row.get("sessionId") and row["sessionId"] != meta.session_id:
+                raise RuntimeError("mixed session IDs")
             text = extract_text(row)
-            if not text:
+            if row["role"] == "user":
+                human_turn = bool(text)
+            if not human_turn or not text or not start <= instant < end:
                 continue
             messages.append(
                 Message(
@@ -239,10 +238,12 @@ def write_output(
     messages: list[Message],
     sessions: list[dict],
     excluded: list[dict],
+    scope: str,
 ) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     manifest = {
         "schema": "pgh.workbuddy.l0-bundle.v1",
+        "scope": scope,
         "logical_date": target.isoformat(),
         "timezone": timezone_name,
         "boundary_hour": boundary,
@@ -290,6 +291,8 @@ def main() -> int:
     args = arguments()
     timezone_name, boundary, state_scope = load_authority(args.timezone, args.boundary_hour)
     scope = args.scope or state_scope or "project"
+    if scope == "all" and state_scope != "all":
+        raise RuntimeError("cross-project replay requires explicit authorization in local state")
     zone = ZoneInfo(timezone_name)
     target = date.fromisoformat(args.date)
     start = datetime.combine(target, time(hour=boundary), tzinfo=zone)
@@ -299,8 +302,8 @@ def main() -> int:
     session_reports: list[dict] = []
     excluded: list[dict] = []
 
-    for path in candidate_files(args.projects_root, start):
-        session_id = session_id_for(path)
+    for path in candidate_files(args.projects_root):
+        session_id = path.stem if path.stem in index else session_id_for(path)
         meta = index.get(session_id)
         if meta is None:
             excluded.append({"session_id": session_id, "reason": "unclassified"})
@@ -316,9 +319,9 @@ def main() -> int:
         included_messages.extend(messages)
 
     messages = deduplicate(included_messages)
-    output = args.output_dir or Path("/tmp") / "pgh-workbuddy-dream" / target.isoformat()
+    output = args.output_dir or ROOT / "runtime" / "dream-bundles" / target.isoformat()
     manifest = write_output(
-        output, target, timezone_name, boundary, start, end, messages, session_reports, excluded
+        output, target, timezone_name, boundary, start, end, messages, session_reports, excluded, scope
     )
     print(
         json.dumps(

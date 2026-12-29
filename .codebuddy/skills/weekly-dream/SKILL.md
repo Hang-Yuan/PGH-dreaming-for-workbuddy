@@ -25,7 +25,7 @@ description: 对明确指定的周日运行周级工作与记忆分支。每日�
 
 ## 第 1 步 · 校验父事务
 
-必须同时提供 `--date YYYY-MM-DD` 与 `--bundle /tmp/daily-dream/YYYY-MM-DD`。以下条件缺一即拒绝并保持零写入：
+必须同时提供 `--date YYYY-MM-DD` 与 `--bundle runtime/dream-bundles/YYYY-MM-DD`。以下条件缺一即拒绝并保持零写入：
 
 - 目标日期是周日；
 - 转写包清单日期与参数一致，且没有未解释的抽取错误；
@@ -44,7 +44,7 @@ description: 对明确指定的周日运行周级工作与记忆分支。每日�
 2. 把已结束周归档到 `00 Focus Zone/_archive/{YYYY}/Q{n}/`；
 3. 通过存储代理（`storage-agent`）更新 `Long_Term_Memory/status.md` 当前快照与 `weekly.md` 周录；
 4. 仅在本周实质改变当前主线时更新当前处境；
-5. 通过 `new-file` 创建新 `_current.md`，只继承真实未决项。
+5. 通过 `new-file` 创建新 `_current.md`，只继承真实未决项，保留 `PRL/goals.md` 与 `PRL/today.md` 入口。周目标和日段以 PRL 生成视图为准。保留 PRL 子目录，归档对象只有周工作台。
 
 总结先于归档，归档先于新周文件。
 

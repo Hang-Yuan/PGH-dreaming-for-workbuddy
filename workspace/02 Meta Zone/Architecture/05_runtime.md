@@ -12,7 +12,7 @@ description: WorkBuddy 运行时、钩子、原生自动化任务与事务收据
 
 | 落点 | 内容 | 权限 |
 |---|---|---|
-| `<WORKBUDDY_HOME>/` | `CODEBUDDY.md`、钩子、技能、代理 | WorkBuddy 读取与执行 |
+| 项目根目录 | `CODEBUDDY.md`、钩子、技能、代理 | WorkBuddy 读取与执行 |
 | `<WORKSPACE_ROOT>/` | 用户内容、项目、工作台、记忆池、梦境收据 | 用户与 WorkBuddy |
 | WorkBuddy 原生自动化任务数据区 | 自动化任务定义与运行历史 | 只经 WorkBuddy 自动化任务管理能力操作 |
 
@@ -25,20 +25,16 @@ description: WorkBuddy 运行时、钩子、原生自动化任务与事务收据
 | `CODEBUDDY.md` | 启动序列、权限、记忆路由、初始化协议 |
 | `.codebuddy/settings.json` | WorkBuddy 项目设置与 hooks 注册 |
 | `.codebuddy/hooks/runtime_context.py` | 未初始化提示与会话身份补注 |
-| `skills/daily-dream/` | 唯一日级事务入口 |
-| `skills/weekly-dream/` | 周日条件分支 |
-| `skills/quarterly-archive/` | 季度 `detect` / `execute` 分支 |
+| `.codebuddy/skills/daily-dream/` | 唯一日级事务入口 |
+| `.codebuddy/skills/weekly-dream/` | 周日条件分支 |
+| `.codebuddy/skills/quarterly-archive/` | 季度 `detect` / `execute` 分支 |
 | `.codebuddy/agents/storage-agent.md` | 长文件读写、日志与归档代理 |
 
 ## 唯一自动入口
 
 WorkBuddy 原生自动化任务只保存一条状态为 `ACTIVE` 的每日独立项目任务：
 
-- 名称（`name`）：`daily-dream`
-- 提示词（`prompt`）：`使用 $daily-dream 处理最近一个已经闭合的逻辑日；严格执行事务闸，并报告提交收据。`
-- 节律（`cadence`）：日界线后 30 分钟
-- 项目（`project`）：`<WORKSPACE_ROOT>` 所在项目
-- 执行方式（`execution`）：本地（`local`）
+- 字段从 `python3 scripts/prl.py schedule` 获取，以当前项目根目录、用户确认的日界线后 30 分钟和本地运行方式为准。
 
 周日与季度逻辑完全留在技能内，不创建独立的周级或季度自动化任务。额外任务会造成重复回放和双写风险，发布边界闸必须判红。
 
